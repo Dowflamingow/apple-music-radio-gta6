@@ -8,6 +8,14 @@ It comes with a small **Apple Music app for the in-game phone**. Pick a playlist
 
 > Unofficial fan project, not affiliated with or endorsed by Apple, Rockstar Games or Take-Two. "Apple Music" is a trademark of Apple Inc.
 
+## Screenshots
+
+![Now playing card with the album cover, in a car on the APPLE MUSIC station](docs/screenshots/now-playing-card.webp)
+
+| The Apple Music tile on the phone | The phone app |
+|---|---|
+| <img src="docs/screenshots/phone-home.webp" alt="Apple Music tile on the in-game phone's home screen" width="300"> | <img src="docs/screenshots/phone-app.png" alt="Apple Music phone app: now playing, controls, volume, shuffle and playlists" width="300"> |
+
 ## 🧪 Testers wanted!
 
 This is a young mod built and tested on **one** setup. It works there, but every PC, controller and Apple Music install is a little different. **Your tests are very welcome**, even a quick "works for me":
@@ -116,6 +124,14 @@ Envie d'avoir *ta* musique dans la roue des radios ? Ce mod [VISE](https://githu
 Il y a aussi une petite **appli Apple Music dans le téléphone du jeu**. Choisis une playlist sur le téléphone, monte en voiture et elle joue déjà. Tu peux aussi passer les morceaux ou régler le volume depuis le téléphone, sans lâcher le volant.
 
 > Projet de fan, non officiel. Il n'est ni affilié à, ni approuvé par Apple, Rockstar Games ou Take-Two. « Apple Music » est une marque d'Apple Inc.
+
+## Captures
+
+![Carte du morceau avec la pochette, en voiture sur la station APPLE MUSIC](docs/screenshots/now-playing-card.webp)
+
+| L'icône Apple Music dans le téléphone | L'appli du téléphone |
+|---|---|
+| <img src="docs/screenshots/phone-home.webp" alt="Icône Apple Music sur l'accueil du téléphone du jeu" width="300"> | <img src="docs/screenshots/phone-app.png" alt="Appli Apple Music du téléphone : en cours, commandes, volume, aléatoire et playlists" width="300"> |
 
 ## 🧪 Testeurs bienvenus !
 
