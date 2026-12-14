@@ -47,6 +47,7 @@ end
 local status = "loading" -- a TEXT key, or "" once playlists are in
 local tile_id: number? = nil
 local tile_tried = false
+local poll_wait = 0
 local VOLUME_STEPS = { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }
 local volume_index = 11 -- 1..11, refreshed from the plugin when the app opens
 
@@ -246,7 +247,9 @@ vise.on_tick(function(_dt: number)
         end
     end
 
-    if tile_id ~= nil then
+    poll_wait -= _dt
+    if tile_id ~= nil and poll_wait <= 0 then
+        poll_wait = 0.2 -- launches stay queued, no need to ask the game every frame
         local opened = ui.phone.app_poll(tile_id)
         if type(opened) == "number" and opened ~= 0 then
             open_app(true)

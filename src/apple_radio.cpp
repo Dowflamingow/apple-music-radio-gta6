@@ -86,7 +86,7 @@ struct State {
     std::condition_variable q_cv;
     std::deque<std::string> queue;              // "list", "play:<id>", "shuffle:<id>", "prev", "next", "toggle"
     std::atomic<uint64_t> pause_after_pick{0}; // picked outside the car: pause once it starts, until this tick
-    std::atomic<bool> french{false};           // game language; English otherwise
+    std::atomic<bool> french{false};           // Vodka launcher language; English otherwise
     std::atomic<bool> lang_request{true};      // (re)send "apple_music:lang" to the phone script
     std::atomic<int> volume_notice{0};         // new volume + 1, to show in a game toast; 0 = none
     std::atomic<uint64_t> app_open_until{0};   // phone app heartbeat ("ui:1"); lapses if the script dies
@@ -365,6 +365,27 @@ void VISE_CALL on_phone_cmd(void*, vise_str_view_t, vise_str_view_t payload)
     else push_cmd(std::move(s));
 }
 
+// The Vodka launcher's language ("language" in %APPDATA%\app.skuza.vodka\launcher-config.json).
+// Read once at start, so it costs the game nothing; anything but French means English.
+bool vodka_is_french()
+{
+    wchar_t* appdata = nullptr;
+    size_t n = 0;
+    if (_wdupenv_s(&appdata, &n, L"APPDATA") || !appdata) return false;
+    const std::wstring path = std::wstring(appdata) + L"\\app.skuza.vodka\\launcher-config.json";
+    free(appdata);
+    FILE* fp = nullptr;
+    if (_wfopen_s(&fp, path.c_str(), L"rb") || !fp) return false;
+    std::string json(64 * 1024, '\0');
+    json.resize(fread(json.data(), 1, json.size(), fp));
+    fclose(fp);
+    // Plain scan: "language" : "fr..."  (a JSON parser for one field would be overkill)
+    size_t at = json.find("\"language\"");
+    if (at == std::string::npos) return false;
+    at = json.find('"', json.find(':', at));
+    return at != std::string::npos && json.compare(at + 1, 2, "fr") == 0;
+}
+
 void launch_apple_music_if_closed()
 {
     try {
@@ -517,19 +538,7 @@ void VISE_CALL fiber(void*)
             if (g.card_request.exchange(false) && active && g.native_card.load())
                 show_native_card(ui, card);
 
-            // Game language (English unless the game is in French), polled: it can change in the menu.
-            static uint64_t next_lang = 0;
-            if (now_ms() >= next_lang) {
-                next_lang = now_ms() + 3000;
-                static int32_t last_lang = -1;
-                const int32_t lang = inv.call<int32_t>(vise::natives::LOCALIZATION::GET_CURRENT_LANGUAGE);
-                if (lang != last_lang) {
-                    log("game language %d", lang);
-                    last_lang = lang;
-                    g.french = lang == 1; // shortcut: GTA V's enum (1 = French); check the log if wrong
-                    g.lang_request = true;
-                }
-            }
+            // Language comes from the Vodka launcher (read once at start); the phone script asks for it.
             if (g.lang_request.exchange(false)) emit("apple_music:lang", g.french.load() ? "\"fr\"" : "\"en\"");
 
             // 4. Volume feedback as a short game toast (replacing the previous one).
@@ -583,11 +592,25 @@ void pad_main()
     WORD prev = 0;
     bool masked = false;
     uint64_t repeat_at = 0;
+    uint8_t connected = 0x0F; // XInput slots to read; an empty slot is slow to poll, so they are rechecked every 2 s
+    uint64_t next_probe = 0;
     while (!g.stop.load()) {
+        // Nothing to do outside the station and the phone app: don't touch the pad at all.
+        if (!masked && !g.active.load() && !(can_capture && now_ms() < g.app_open_until.load())) {
+            prev = 0xFFFF; // no "just pressed" edges when we wake up
+            Sleep(100);
+            continue;
+        }
+        const bool probe = now_ms() >= next_probe;
+        if (probe) next_probe = now_ms() + 2000;
         XINPUT_STATE st{};
         WORD btn = 0;
-        for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i)
-            if ((raw_state ? raw_state(i, &st) : XInputGetState(i, &st)) == ERROR_SUCCESS) btn |= st.Gamepad.wButtons;
+        for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
+            if (!probe && !(connected & (1u << i))) continue;
+            const bool ok = (raw_state ? raw_state(i, &st) : XInputGetState(i, &st)) == ERROR_SUCCESS;
+            connected = ok ? connected | (1u << i) : connected & ~(1u << i);
+            if (ok) btn |= st.Gamepad.wButtons;
+        }
         const WORD down = btn & ~prev; // just pressed
         prev = btn;
 
@@ -765,7 +788,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             launch_apple_music_if_closed();
             media_main();
         });
-        g.pad = std::thread(pad_main);
+        g.french = vodka_is_french();
+    log("language: %s (Vodka launcher)", g.french.load() ? "French" : "English");
+    g.pad = std::thread(pad_main);
         g.ui = std::thread(ui_main);
         if (api.has_events()) (void)api.subscribe_event("apple_music:cmd", &on_phone_cmd, nullptr, &g.ev);
         log("initialized");
