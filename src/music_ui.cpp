@@ -161,10 +161,33 @@ int music_set_volume(int pct)
     return any ? pct : -1;
 }
 
+// Keeps the game in front while we drive Apple Music's window: other apps may not take the
+// foreground meanwhile, and afterwards the game gets it back and Apple Music goes back to how it was.
+struct KeepFocus {
+    HWND game = GetForegroundWindow();
+    HWND apple = find_apple_window();
+    bool apple_min = apple && IsIconic(apple);
+    bool locked = LockSetForegroundWindow(LSFW_LOCK) != FALSE; // allowed: the game is the foreground process
+
+    ~KeepFocus()
+    {
+        if (locked) LockSetForegroundWindow(LSFW_UNLOCK);
+        if (apple && apple_min && !IsIconic(apple)) ShowWindow(apple, SW_SHOWMINNOACTIVE);
+        const HWND now = GetForegroundWindow();
+        if (!game || now == game || !IsWindow(game)) return;
+        // Taking the foreground back needs our input attached to the window that now has it.
+        const DWORD mine = GetCurrentThreadId(), theirs = GetWindowThreadProcessId(now, nullptr);
+        const bool attached = theirs && theirs != mine && AttachThreadInput(mine, theirs, TRUE);
+        SetForegroundWindow(game);
+        if (attached) AttachThreadInput(mine, theirs, FALSE);
+    }
+};
+
 // (name, automation id) of each playlist in the sidebar, in sidebar order.
 std::vector<std::pair<std::string, std::string>> music_list_playlists()
 {
     std::vector<std::pair<std::string, std::string>> out;
+    KeepFocus keep;
     Uia u;
     if (!u.open()) return out;
     ComPtr<IUIAutomationCondition> cond;
@@ -192,6 +215,7 @@ std::vector<std::pair<std::string, std::string>> music_list_playlists()
 // Opens the playlist page and presses Play (or Shuffle). True once the button was pressed.
 bool music_play_playlist(const std::string& automation_id, bool shuffle)
 {
+    KeepFocus keep;
     Uia u;
     if (!u.open()) return false;
     const auto item = u.by_id(to_wide(automation_id).c_str());
