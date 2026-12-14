@@ -10,7 +10,7 @@ It comes with a small **Apple Music app for the in-game phone**. Pick a playlist
 
 ## Screenshots
 
-![Now playing card with the album cover, in a car on the APPLE MUSIC station](docs/screenshots/now-playing-card.webp)
+![Now playing card with the album cover, in a car on the APPLE MUSIC station](docs/screenshots/now-playing-card.png)
 
 | The Apple Music tile on the phone | The phone app |
 |---|---|
@@ -127,7 +127,7 @@ Il y a aussi une petite **appli Apple Music dans le téléphone du jeu**. Choisi
 
 ## Captures
 
-![Carte du morceau avec la pochette, en voiture sur la station APPLE MUSIC](docs/screenshots/now-playing-card.webp)
+![Carte du morceau avec la pochette, en voiture sur la station APPLE MUSIC](docs/screenshots/now-playing-card.png)
 
 | L'icône Apple Music dans le téléphone | L'appli du téléphone |
 |---|---|

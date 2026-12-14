@@ -45,6 +45,20 @@ local function tr(key: string): string
     return (TEXT :: any)[lang][key] or (TEXT :: any).en[key] or key
 end
 local status = "loading" -- a TEXT key, or "" once playlists are in
+
+-- The overlay font stops at Latin-1 (é, à, ç are fine) and shows "?" for anything past it.
+-- Swap the usual offenders in titles, artists and playlist names for look-alikes.
+local LOOKALIKE = {
+    ["\u{2014}"] = "-", ["\u{2013}"] = "-", ["\u{2010}"] = "-", ["\u{2212}"] = "-",
+    ["\u{2018}"] = "'", ["\u{2019}"] = "'", ["\u{201C}"] = '"', ["\u{201D}"] = '"',
+    ["\u{2026}"] = "...", ["\u{0153}"] = "oe", ["\u{0152}"] = "OE", ["\u{2022}"] = "*",
+}
+local function clean(s: string): string
+    for from, to in LOOKALIKE do
+        s = string.gsub(s, from, to)
+    end
+    return s
+end
 local tile_id: number? = nil
 local tile_tried = false
 local poll_wait = 0
@@ -201,7 +215,7 @@ vise.events.on("apple_music:playlists", function(list: any)
     if type(list) == "table" then
         for _, p in list do
             if type(p) == "table" and type(p.name) == "string" and type(p.id) == "string" then
-                table.insert(playlists, { name = p.name, id = p.id })
+                table.insert(playlists, { name = clean(p.name), id = p.id })
             end
         end
     end
@@ -213,8 +227,8 @@ vise.events.on("apple_music:now", function(n: any)
     if type(n) ~= "table" then
         return
     end
-    now_title = if type(n.title) == "string" then n.title else ""
-    now_artist = if type(n.artist) == "string" then n.artist else ""
+    now_title = if type(n.title) == "string" then clean(n.title) else ""
+    now_artist = if type(n.artist) == "string" then clean(n.artist) else ""
     now_playing = n.playing == true
     if app.rows[1] ~= nil then
         app.rows[1].label = now_label() -- in place: rebuilding would reset the scroll
