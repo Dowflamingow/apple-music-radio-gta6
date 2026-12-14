@@ -1,4 +1,4 @@
-﻿// apple-radio: Apple Music as a station on the GTA VI radio wheel (VISE C++ plugin).
+// apple-radio: Apple Music as a station on the GTA VI radio wheel (VISE C++ plugin).
 //
 // - Adds an "APPLE MUSIC" station to the wheel through VISE's game UI bridge (it replaces a
 //   stock slot and stays silent in game).
@@ -86,6 +86,8 @@ struct State {
     std::condition_variable q_cv;
     std::deque<std::string> queue;              // "list", "play:<id>", "shuffle:<id>", "prev", "next", "toggle"
     std::atomic<uint64_t> pause_after_pick{0}; // picked outside the car: pause once it starts, until this tick
+    std::atomic<bool> french{false};           // game language; English otherwise
+    std::atomic<bool> lang_request{true};      // (re)send "apple_music:lang" to the phone script
     std::atomic<int> volume_notice{0};         // new volume + 1, to show in a game toast; 0 = none
     std::atomic<uint64_t> app_open_until{0};   // phone app heartbeat ("ui:1"); lapses if the script dies
 } g;
@@ -357,7 +359,8 @@ void VISE_CALL on_phone_cmd(void*, vise_str_view_t, vise_str_view_t payload)
     std::string s(vise::view(payload));
     if (s.size() < 2 || s.front() != '"' || s.back() != '"') return;
     s = s.substr(1, s.size() - 2); // ids and verbs carry no escapes
-    if (s == "ui:1") g.app_open_until = now_ms() + 1500; // heartbeat: instant, no queue
+    if (s == "lang") g.lang_request = true;
+    else if (s == "ui:1") g.app_open_until = now_ms() + 1500; // heartbeat: instant, no queue
     else if (s == "ui:0") g.app_open_until = 0;
     else push_cmd(std::move(s));
 }
@@ -513,6 +516,21 @@ void VISE_CALL fiber(void*)
             // 3. The game's own notification card with the album cover as a real texture.
             if (g.card_request.exchange(false) && active && g.native_card.load())
                 show_native_card(ui, card);
+
+            // Game language (English unless the game is in French), polled: it can change in the menu.
+            static uint64_t next_lang = 0;
+            if (now_ms() >= next_lang) {
+                next_lang = now_ms() + 3000;
+                static int32_t last_lang = -1;
+                const int32_t lang = inv.call<int32_t>(vise::natives::LOCALIZATION::GET_CURRENT_LANGUAGE);
+                if (lang != last_lang) {
+                    log("game language %d", lang);
+                    last_lang = lang;
+                    g.french = lang == 1; // shortcut: GTA V's enum (1 = French); check the log if wrong
+                    g.lang_request = true;
+                }
+            }
+            if (g.lang_request.exchange(false)) emit("apple_music:lang", g.french.load() ? "\"fr\"" : "\"en\"");
 
             // 4. Volume feedback as a short game toast (replacing the previous one).
             if (const int v = g.volume_notice.exchange(0); v > 0 && (ui.size || get_gameui(ui)) &&
@@ -684,8 +702,10 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* d)
 
     // Text column.
     const float tx = cx + cover + 26 * s, maxw = x + w - m - tx;
-    const char* head = !t.session ? "APPLE MUSIC  -  OUVRE L'APP" : t.playing ? "APPLE MUSIC  -  EN LECTURE"
-                                                                             : "APPLE MUSIC  -  EN PAUSE";
+    const bool fr = g.french.load();
+    const char* head = !t.session ? (fr ? "APPLE MUSIC  -  OUVRE L'APP" : "APPLE MUSIC  -  OPEN THE APP")
+                       : t.playing ? (fr ? "APPLE MUSIC  -  EN LECTURE" : "APPLE MUSIC  -  PLAYING")
+                                   : (fr ? "APPLE MUSIC  -  EN PAUSE" : "APPLE MUSIC  -  PAUSED");
     text(tx, cy + 4 * s, head, 0.95f * s, 1.0f, 0.36f, 0.48f, 1, maxw);
     text(tx, cy + 40 * s, t.title.empty() ? "-" : t.title, 1.9f * s, 1, 1, 1, 1, maxw);
     text(tx, cy + 92 * s, t.artist, 1.35f * s, 0.86f, 0.86f, 0.9f, 1, maxw);

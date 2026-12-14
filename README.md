@@ -67,7 +67,7 @@ Dans l'appli : croix pour naviguer, ← / → pour régler, A pour choisir, B po
 - Uniquement en voiture : les radios du décor (appartements, motel…) restent muettes sur cette station.
 - Lié à GTA VI 1.0.2.1 et VISE 0.5.2. Une mise à jour peut le casser.
 - Le choix des playlists pilote la fenêtre d'Apple Music (UI Automation). Une mise à jour d'Apple Music peut le casser.
-- Textes en français uniquement.
+- Textes en anglais et en français : le mod suit la langue du jeu (français si le jeu est en français, sinon anglais).
 
 ## Compilation
 
@@ -153,7 +153,7 @@ In the app: D-pad to move, ← / → to adjust, A to select, B to go back.
 - Cars only: world radios (apartments, motel…) stay silent on this station.
 - Tied to GTA VI 1.0.2.1 and VISE 0.5.2. An update may break it.
 - Playlist picking drives Apple Music's window (UI Automation). An Apple Music update may break it.
-- In-game texts are in French only.
+- In-game texts are in English and French: the mod follows the game's language (French if the game is in French, English otherwise).
 
 ## Building
 

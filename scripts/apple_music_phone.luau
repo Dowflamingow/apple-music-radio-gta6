@@ -12,6 +12,8 @@
 --   plugin -> us  "apple_music:playlists"  [{ name, id }]
 --                 "apple_music:now"        { title, artist, playing }
 --                 "apple_music:picked"     true | false
+--                 "apple_music:lang"       "en" | "fr" (the game's language; English until told)
+--   us -> plugin  "lang" asks for it again.
 -- Fallback when the home tile does not show: NUMPAD 9 opens / closes the app.
 
 local PhoneApp = require("phone_app")
@@ -19,7 +21,30 @@ local PhoneApp = require("phone_app")
 local shuffle = vise.storage.get("shuffle") == true
 local playlists: { { name: string, id: string } } = {}
 local now_title, now_artist, now_playing = "", "", false
-local status = "Chargement des playlists..."
+-- Texts, English by default; French when the game is in French.
+local TEXT = {
+    en = {
+        loading = "Loading playlists...", nothing = "Nothing playing", play_pause = "Play / Pause",
+        next = "Next", prev = "Previous", shuffle = "Shuffle", refresh = "Refresh list",
+        starting = "Starting...", open_pc = "Open Apple Music on the PC", playing = "Playing",
+        paused = "Paused", yes = "On", no = "Off", hint = "A Select    B Back    < > Adjust",
+        subtitle = "Plays in the car on APPLE MUSIC",
+        picked = "Playlist ready: get in a car on APPLE MUSIC", pick_failed = "Could not start the playlist",
+    },
+    fr = {
+        loading = "Chargement des playlists...", nothing = "Rien en cours", play_pause = "Lecture / Pause",
+        next = "Suivant", prev = "Precedent", shuffle = "Aleatoire", refresh = "Actualiser la liste",
+        starting = "Lancement...", open_pc = "Ouvre Apple Music sur le PC", playing = "En lecture",
+        paused = "En pause", yes = "Oui", no = "Non", hint = tr("hint"),
+        subtitle = tr("subtitle"),
+        picked = "Playlist prete : monte en voiture sur APPLE MUSIC", pick_failed = "Impossible de lancer la playlist",
+    },
+}
+local lang = "en"
+local function tr(key: string): string
+    return (TEXT :: any)[lang][key] or (TEXT :: any).en[key] or key
+end
+local status = "loading" -- a TEXT key, or "" once playlists are in
 local tile_id: number? = nil
 local tile_tried = false
 local VOLUME_STEPS = { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" }
@@ -33,7 +58,7 @@ local app: PhoneApp.AppInstance
 
 local function now_label(): string
     if now_title == "" then
-        return "Rien en cours"
+        return tr("nothing")
     end
     return (if now_playing then "> " else "|| ") .. now_title .. (if now_artist ~= "" then "  -  " .. now_artist else "")
 end
@@ -41,9 +66,9 @@ end
 local function build_rows()
     local rows: { PhoneApp.AppRow } = {
         { kind = "info", label = now_label() },
-        { kind = "action", label = "Lecture / Pause", on_select = function() cmd("toggle") end },
-        { kind = "action", label = "Suivant", on_select = function() cmd("next") end },
-        { kind = "action", label = "Precedent", on_select = function() cmd("prev") end },
+        { kind = "action", label = tr("play_pause"), on_select = function() cmd("toggle") end },
+        { kind = "action", label = tr("next"), on_select = function() cmd("next") end },
+        { kind = "action", label = tr("prev"), on_select = function() cmd("prev") end },
         {
             kind = "choice",
             label = "Volume",
@@ -56,7 +81,7 @@ local function build_rows()
         },
         {
             kind = "toggle",
-            label = "Aleatoire",
+            label = tr("shuffle"),
             value = shuffle,
             on_change = function(v: any)
                 shuffle = v == true
@@ -66,7 +91,7 @@ local function build_rows()
         { kind = "header", label = "Playlists" },
     }
     if #playlists == 0 then
-        table.insert(rows, { kind = "info", label = status })
+        table.insert(rows, { kind = "info", label = tr(status) })
     end
     for _, p in playlists do
         local id = p.id
@@ -74,12 +99,12 @@ local function build_rows()
             kind = "action",
             label = p.name,
             on_select = function()
-                status = "Lancement..."
+                status = "starting"
                 cmd((if shuffle then "shuffle:" else "play:") .. id)
             end,
         })
     end
-    table.insert(rows, { kind = "action", label = "Actualiser la liste", on_select = function() cmd("list") end })
+    table.insert(rows, { kind = "action", label = tr("refresh"), on_select = function() cmd("list") end })
     local keep = app.selected
     app:set_rows(rows)
     local row = rows[keep]
@@ -91,7 +116,7 @@ end
 app = PhoneApp.create_app({
     id = "apple_music",
     title = "Apple Music",
-    subtitle = "Joue en voiture sur APPLE MUSIC",
+    subtitle = tr("subtitle"),
     theme = {
         accent = { 0.98, 0.24, 0.33, 1.0 },
         header_bg = { 0.16, 0.05, 0.08, 0.98 },
@@ -140,6 +165,14 @@ local function nav(n: string)
     end
 end
 
+vise.events.on("apple_music:lang", function(l: any)
+    if (l == "en" or l == "fr") and l ~= lang then
+        lang = l
+        build_rows()
+    end
+end)
+cmd("lang") -- the plugin may have sent it before this script loaded
+
 vise.events.on("apple_music:capture", function(on: any)
     captured = on == true
 end)
@@ -171,7 +204,7 @@ vise.events.on("apple_music:playlists", function(list: any)
             end
         end
     end
-    status = if #playlists == 0 then "Ouvre Apple Music sur le PC" else ""
+    status = if #playlists == 0 then "open_pc" else ""
     build_rows()
 end)
 
@@ -189,9 +222,9 @@ end)
 
 vise.events.on("apple_music:picked", function(ok: any)
     if ok == true then
-        vise.gameui.notice("toast", "Apple Music", "Playlist prete : monte en voiture sur APPLE MUSIC")
+        vise.gameui.notice("toast", "Apple Music", tr("picked"))
     else
-        vise.gameui.notice("toast", "Apple Music", "Impossible de lancer la playlist")
+        vise.gameui.notice("toast", "Apple Music", tr("pick_failed"))
     end
 end)
 
@@ -302,10 +335,10 @@ local function draw_app()
     ui.draw_rect(x + pad, cy + 10, 4, card_h - 20, RED[1], RED[2], RED[3], 1, 2)
     local tw = w - pad * 2 - 24
     if now_title == "" then
-        ui.draw_text(x + pad + 14, cy + 22, "Rien en cours", MUTED[1], MUTED[2], MUTED[3], 1)
+        ui.draw_text(x + pad + 14, cy + 22, tr("nothing"), MUTED[1], MUTED[2], MUTED[3], 1)
     else
         ui.draw_text(x + pad + 14, cy + 10, fit(now_title, tw), TXT[1], TXT[2], TXT[3], 1)
-        ui.draw_text(x + pad + 14, cy + 34, fit((if now_playing then "En lecture  -  " else "En pause  -  ") .. now_artist, tw),
+        ui.draw_text(x + pad + 14, cy + 34, fit((tr(if now_playing then "playing" else "paused") .. "  -  ") .. now_artist, tw),
             MUTED[1], MUTED[2], MUTED[3], 1)
     end
     cy += card_h + 12
@@ -332,7 +365,7 @@ local function draw_app()
             end
             local right = ""
             if row.kind == "toggle" then
-                right = if row.value == true then "Oui" else "Non"
+                right = tr(if row.value == true then "yes" else "no")
             elseif row.kind == "choice" and row.choices ~= nil then
                 right = "<  " .. row.choices[row.value :: number] .. "  >"
             end
@@ -346,7 +379,7 @@ local function draw_app()
         ry += row_h
     end
 
-    ui.draw_text(x + pad, y + h - hint_h, "A Choisir    B Retour    < > Regler", MUTED[1], MUTED[2], MUTED[3], 1)
+    ui.draw_text(x + pad, y + h - hint_h, tr("hint"), MUTED[1], MUTED[2], MUTED[3], 1)
     ui.pop_clip_rect()
 end
 
