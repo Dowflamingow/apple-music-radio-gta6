@@ -35,8 +35,8 @@ local TEXT = {
         loading = "Chargement des playlists...", nothing = "Rien en cours", play_pause = "Lecture / Pause",
         next = "Suivant", prev = "Precedent", shuffle = "Aleatoire", refresh = "Actualiser la liste",
         starting = "Lancement...", open_pc = "Ouvre Apple Music sur le PC", playing = "En lecture",
-        paused = "En pause", yes = "Oui", no = "Non", hint = tr("hint"),
-        subtitle = tr("subtitle"),
+        paused = "En pause", yes = "Oui", no = "Non", hint = "A Choisir    B Retour    < > Regler",
+        subtitle = "Joue en voiture sur APPLE MUSIC",
         picked = "Playlist prete : monte en voiture sur APPLE MUSIC", pick_failed = "Impossible de lancer la playlist",
     },
 }
